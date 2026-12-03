@@ -5,7 +5,7 @@ public class PlayerController : MonoBehaviour
 {
   [Header("Movement")]
   [SerializeField] private float moveSpeed = 5f;
-  [SerializeField] private float walkSpeed = 2.5f;        // 与 Blend Tree 中 Walking_A 阈值 2.5 对齐
+  [SerializeField] private float walkSpeed = 2.5f;        // 慢走物理移动速度（动画 Speed 已归一化到 0/0.5/1，与物理速度解耦）
   [SerializeField] private KeyCode walkKey = KeyCode.LeftShift;
   [SerializeField] private float acceleration = 25f;      // 起步加速度
   [SerializeField] private float deceleration = 16f;      // 停步减速度（越小停得越缓）
@@ -119,15 +119,15 @@ public class PlayerController : MonoBehaviour
     if (animator == null)
       return;
 
-    // 使用输入意图速度而非 rb.velocity：避免“物理加减速 + SetFloat 阻尼”双重平滑，也避免顶墙时被卡成 Idle
-    float currentMaxSpeed = isWalking ? walkSpeed : moveSpeed;
-    float targetSpeed = moveInput.magnitude * currentMaxSpeed;
+    // 使用归一化的输入意图速度（0 = Idle, 0.5 = Walk, 1 = Run），与物理 moveSpeed 解耦
+    float speedFactor = isWalking ? 0.5f : 1f;
+    float targetAnimSpeed = moveInput.magnitude * speedFactor;
     float currentDampTime = (moveInput.sqrMagnitude > 0.01f) ? startDampTime : stopDampTime;
 
-    animator.SetFloat(speedParamHash, targetSpeed, currentDampTime, Time.deltaTime);
+    animator.SetFloat(speedParamHash, targetAnimSpeed, currentDampTime, Time.deltaTime);
 
     // 阻尼是渐近衰减，接近 0 时直接归零，防止 Blend Tree 长期残留极小权重
-    if (targetSpeed <= 0.01f && animator.GetFloat(speedParamHash) < 0.05f)
+    if (targetAnimSpeed <= 0.01f && animator.GetFloat(speedParamHash) < 0.01f)
     {
       animator.SetFloat(speedParamHash, 0f);
     }
